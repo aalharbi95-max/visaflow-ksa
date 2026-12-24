@@ -4,6 +4,7 @@ const isComplianceReport = (id) => ["tawteen_localization", "saudi_workforce"].i
 import * as XLSX from "xlsx";
 import pptxgen from "pptxgenjs";
 import RequestShortlist from "./RequestShortlist.jsx";
+import InterviewReportDesigner from "./InterviewReportDesigner.jsx";
 import CompanyActivitySettings from "./CompanyActivitySettings.jsx";
 import {
   clearTalentRecoveryProof,
@@ -31508,6 +31509,16 @@ function getReportStudioVisualModel() {
 
                     return (
                       <div style={{ marginTop: 16 }}>
+                        {canViewAIInterviewCampaigns && canExport && !isCurrentPlatformUser && currentRole !== "Agency" && selectedCampaign && (
+                          <InterviewReportDesigner
+                            key={`${currentCompanyId}:${selectedCampaign.id}:${selectedSession.id}`}
+                            companyId={currentCompanyId}
+                            campaign={selectedCampaign}
+                            campaignCandidate={campaignRows.find(row => String(row.session_id || "") === String(selectedSession.id))}
+                            session={selectedSession}
+                            answers={selectedAnswers}
+                          />
+                        )}
                         <h3 style={{ marginBottom: 10 }}>Candidate Recorded Answers</h3>
                         <div className="mini-table-scroll" style={{ height: "auto", maxHeight: 420, overflowX: "auto" }}>
                           <table>
