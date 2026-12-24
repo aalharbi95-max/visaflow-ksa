@@ -111,3 +111,6 @@ test("email recipient is resolved server-side from the authorized Talent candida
   assert.match(dispatcher, /\.eq\("employer_contact_sharing_consent", true\)/);
   assert.doesNotMatch(dispatcher, /TALENT_INTERVIEW_INVITATION[\s\S]{0,500}body\.recipient/);
 });
+
+// Exercise tenant-scoped candidate PDF report rules in the existing interview CI suite.
+import "./interviewReport.test.mjs";
