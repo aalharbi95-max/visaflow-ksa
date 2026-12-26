@@ -36,3 +36,13 @@ test("completion triggers immediate analysis with a recurring retry fallback", a
   assert.match(migration, /'\* \* \* \* \*'/);
   assert.match(migration, /where s\.status = 'Completed'/i);
 });
+
+test("production quota reservation wraps all paid analysis, and settlement follows worker success", async () => {
+  const worker = await readFile(workerUrl, "utf8");
+  const begin = worker.indexOf("begin_company_ai_interview");
+  const work = worker.indexOf("await processJobUnmetered");
+  const finish = worker.indexOf("finish_company_ai_interview");
+  assert.ok(begin >= 0 && begin < work && work < finish);
+  assert.match(worker, /if\(!quota\?\.allowed\) throw new Error\('AI_QUOTA_INTERVIEW_UNAVAILABLE'\)/);
+  assert.match(worker, /quota\?\.completed/);
+});

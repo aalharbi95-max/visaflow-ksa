@@ -27,7 +27,7 @@ const css = `
  .vf-field{display:grid;grid-template-columns:96px 1fr;gap:9px;margin-top:6px;font-size:11px}.vf-field strong{font-size:9px;text-transform:uppercase}
  .vf-report footer{border-top:1px solid #dce7ed;margin-top:18px;padding-top:8px;font-size:9px;color:#506579}
  @page{size:A4;margin:11mm}
- @media print{body{margin:0;background:white;-webkit-print-color-adjust:exact;print-color-adjust:exact}.vf-page{padding:8px 0 0;border-top:5px solid var(--brand)}.vf-page+.vf-page{break-before:page}.vf-question{break-inside:avoid}.vf-report header{margin-bottom:14px}.vf-report h2{margin-top:14px}}
+ @media print{body{margin:0;background:white;-webkit-print-color-adjust:exact;print-color-adjust:exact}.vf-page{padding:8px 0 0;border-top:5px solid var(--brand)}.vf-page+.vf-page{border-top:1px solid #dce7ed}.vf-question{break-inside:auto}.vf-qtop,.vf-question h3{break-after:avoid}.vf-field{break-inside:avoid}.vf-report footer{break-inside:avoid}.vf-report header{margin-bottom:14px}.vf-report h2{margin-top:14px}}
 `;
 const imageUrl=s=>new URL(s,window.location.href).href;
 function Brands({template,customLogo}){return <div className="vf-brands">
@@ -40,7 +40,7 @@ function Foot(){return <footer>VisaFlow KSA · AI assessment based on recorded i
 function Field({label,children}){return <div className="vf-field"><strong>{label}</strong><span>{children||"Not available"}</span></div>}
 const fmt=(v)=>v==null?"Not assessed":`${Math.round(v*10)/10}%`;
 function Report({data,template,brand,sections,heading,showEvidence,customLogo}) {
-  const pages=[];for(let i=0;i<data.rows.length;i+=3)pages.push(data.rows.slice(i,i+3));
+  // Natural print pagination: no fixed number of cards or forced blank pages.
   const live=/live|realtime|conversational/i.test(data.mode);
   return <article className="vf-report" style={{"--brand":brand}}>
     <section className="vf-page">
@@ -50,17 +50,18 @@ function Report({data,template,brand,sections,heading,showEvidence,customLogo}) 
       <div className="vf-info"><div><small>Candidate</small><b>{data.name}</b></div><div><small>Interview date</small><b>{data.completed?new Date(data.completed).toLocaleString("en-GB",{timeZone:"Asia/Riyadh"}):"Not available"}</b></div><div><small>Session reference</small>{data.reference}</div><div><small>Language / mode</small>{[data.language,data.mode].filter(Boolean).join(" / ")||"Not available"}</div></div>
       <h2>Interview completion &amp; score</h2>
       <div className="vf-metrics"><div className="vf-metric"><b>{fmt(data.score)}</b><small>Stored overall score</small></div><div className="vf-metric"><b>{data.duration||"—"}</b><small>Session duration</small></div><div className="vf-metric"><b>{data.assessed} / {data.expected??"?"}</b><small>Questions assessed</small></div></div>
-      {data.expected!==null&&data.assessed<data.expected&&<div>Coverage incomplete: {data.expected-data.assessed} questions have no saved score. The overall score is the saved AI result, not a recalculated average.</div>}
+      <div><small>Score basis</small>{data.scoreBasis} · Unweighted mean of assessed answers: {fmt(data.meanScore)}. Scores are advisory.</div>
+      {data.expected!==null&&data.assessed<data.expected&&<div>Coverage incomplete: {data.expected-data.assessed} questions have no score supported by candidate evidence. Human review required.</div>}
       {sections.includes("competency")&&data.competencies.length>0&&<><h2>Competency performance</h2><small>Mean of saved scored answers per competency</small>{data.competencies.map(c=><div className="vf-bar-row" key={c.label}><span>{c.label} ({c.count})</span><div className="vf-bar"><span style={{width:fmt(c.score)}}/></div><b>{fmt(c.score)}</b></div>)}</>}
       {sections.includes("summary")&&<><h2>Executive assessment</h2><p>{data.summary||"AI summary not available."}</p><div className="vf-notes"><div className="vf-note"><small>Strengths</small><ul>{(data.strengths.length?data.strengths:["No saved strengths."]).map((s,i)=><li key={i}>{s}</li>)}</ul></div><div className="vf-note gap"><small>Development priorities</small><ul>{(data.concerns.length?data.concerns:["No saved concerns."]).map((s,i)=><li key={i}>{s}</li>)}</ul></div></div></>}
       {sections.includes("recommendation")&&<div className="vf-recommend"><small>AI recommendation · advisory only</small><h3>{data.recommendation||"Not available"}</h3><div>{data.reasoning}</div></div>}
       <Foot/>
     </section>
-    {sections.includes("questions")&&pages.map((rows,index)=><section className="vf-page" key={index}>
+    {sections.includes("questions")&&<section className="vf-page">
       <Head template={template} customLogo={customLogo} subtitle="QUESTION & ANSWER REVIEW"/><h1>Question-level assessment</h1><div>{data.name} · {data.role}</div>
-      {rows.map((r,i)=><div className="vf-question" key={r.id||i}><div className="vf-qtop"><span>Q{String(r.order??"?").padStart(2,"0")} · {r.competency}</span><span>{fmt(r.score)}</span></div><h3>{r.question}</h3>{r.time&&<small>Timecode {r.time}</small>}<Field label={r.summaryType}>{r.summary||"No transcript available; not assessed."}</Field>{showEvidence&&<Field label="Verified excerpt">{r.evidence||"No exact matching evidence excerpt saved."}</Field>}{r.assessment&&<Field label="AI feedback">{r.assessment}</Field>}<Field label="Score rationale">{r.rationale||(r.score==null?"Not assessed": "No saved rationale")}</Field></div>)}
+      {data.rows.map((r,i)=><div className="vf-question" key={r.id||i}><div className="vf-qtop"><span>Q{String(r.order??"?").padStart(2,"0")} · {r.competency}</span><span>{fmt(r.score)}{r.weight!=null? ` · Weight ${r.weight}`:""}</span></div><h3>{r.question}</h3>{r.time&&<small>Timecode {r.time}</small>}<Field label={r.summaryType}>{r.summary||"No transcript available; not assessed."}</Field>{showEvidence&&<Field label="Verified excerpt">{r.evidence||"No exact matching evidence excerpt saved."}</Field>}{r.assessment&&<Field label="AI feedback">{r.assessment}</Field>}<Field label="Score rationale">{r.rationale||(r.score==null?"Not assessed": "No saved rationale")}</Field></div>)}
       <Foot/>
-    </section>)}
+    </section>}
   </article>
 }
 export default function InterviewReportDesigner({companyId,session,answers,campaign,campaignCandidate}) {
@@ -112,7 +113,7 @@ export default function InterviewReportDesigner({companyId,session,answers,campa
       {template==="standard"&&<label>Company logo (optional)<input type="file" accept="image/png,image/jpeg" onChange={uploadLogo}/>{customLogo&&<button type="button" className="light-btn" onClick={()=>update({customLogo:""})}>Remove logo</button>}</label>}
       <button type="button" className="light-btn" onClick={download}>Print / Save as PDF</button>
     </div><div style={{display:"flex",flexWrap:"wrap",gap:14,marginBottom:10}}>{allSections.map(s=><label key={s}><input type="checkbox" checked={sections.includes(s)} onChange={e=>update({sections:e.target.checked?[...sections,s]:sections.filter(x=>x!==s)})}/> {s}</label>)}<label><input type="checkbox" checked={saved.showEvidence!==false} onChange={e=>update({showEvidence:e.target.checked})}/> verified evidence</label></div>
-    <small>Layout preferences are saved in this browser for this campaign. The report uses the saved interview results; no new AI analysis is run.</small>
+    <small>Layout preferences are saved in this browser for this campaign. The report uses the saved interview results; no new AI analysis is run. For PDF export, turn off browser Headers and footers in print settings.</small>
     {notice&&<p role="alert">{notice}</p>}
     <div style={{maxHeight:"75vh",overflow:"auto",background:"#eef3f5",padding:12,marginTop:12}}><style>{css}</style><div ref={printRef}><Report data={data} template={template} customLogo={customLogo} brand={brand} sections={sections} heading={heading} showEvidence={saved.showEvidence!==false}/></div></div></>}
   </div>
