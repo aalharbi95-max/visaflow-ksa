@@ -140,7 +140,24 @@ async function mapWithConcurrency<T, R>(items: T[], concurrency: number, task: (
   return output;
 }
 
+// COMPANY_AI_QUOTA_V1: reserve before any paid transcription/analysis.
 async function processJob(admin: any, apiKey: string, job: any) {
+  const {data: quota, error} = await admin.rpc('begin_company_ai_interview', {p_session_id: job.session_id, p_realtime: false});
+  if(error) throw new Error(error.message);
+  if(quota?.completed) return {session_id: job.session_id, quota_already_completed: true};
+  if(!quota?.allowed) throw new Error('AI_QUOTA_INTERVIEW_UNAVAILABLE');
+  let result;
+  try { result = await processJobUnmetered(admin, apiKey, job); }
+  catch(error) {
+    // Keep the reservation on uncertain failures; a claimed-job retry reuses it.
+    // No second unit is charged, and partial provider work cannot bypass the cap.
+    throw error;
+  }
+  const {error: settleError} = await admin.rpc('finish_company_ai_interview', {p_session_id: job.session_id, p_success: true});
+  if(settleError) throw new Error(settleError.message);
+  return result;
+}
+async function processJobUnmetered(admin: any, apiKey: string, job: any) {
   const { data: session, error: sessionError } = await admin.from("ai_interview_sessions")
     .select("*").eq("id", job.session_id).single();
   if (sessionError || !session) throw new Error("analysis_session_not_found");
