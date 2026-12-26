@@ -5,6 +5,7 @@ import * as XLSX from "xlsx";
 import pptxgen from "pptxgenjs";
 import RequestShortlist from "./RequestShortlist.jsx";
 import InterviewReportDesigner from "./InterviewReportDesigner.jsx";
+import { captureCandidateTurns } from "../supabase/functions/_shared/interviewEvidence.mjs";
 import CompanyActivitySettings from "./CompanyActivitySettings.jsx";
 import {
   clearTalentRecoveryProof,
@@ -2397,8 +2398,7 @@ function AIInterviewCandidatePortal({ accessToken }) {
     if (!question) throw new Error("The live interview question could not be identified.");
 
     setLivePhase(tr("Saving answer", "جاري حفظ الإجابة"));
-    const fallbackTranscript = realtimeQuestionConversationRef.current.join("\n").trim() || realtimeCandidateTranscriptRef.current.join("\n").trim();
-    const answerText = String(fallbackTranscript || argumentsValue.answer_summary || argumentsValue.candidate_answer_text || "").trim();
+    const answerText = captureCandidateTurns(realtimeCandidateTranscriptRef.current);
     const answerLanguage = String(argumentsValue.answer_language || (portalLanguage === "AR" ? "Arabic" : "English"));
     const mediaResult = await stopLiveMediaSegmentAndUpload(questionOrder, false);
 
@@ -2406,8 +2406,8 @@ function AIInterviewCandidatePortal({ accessToken }) {
       question,
       audioStoragePath: mediaResult.path,
       audioDurationSeconds: mediaResult.durationSeconds,
-      answerStatus: "Answered",
-      transcriptionStatus: "Completed",
+      answerStatus: answerText ? "Answered" : "Failed",
+      transcriptionStatus: answerText ? "Completed" : "Failed",
       answerText,
       answerLanguage,
       answerStartedAt: mediaResult.startedAt || questionAskedAtRef.current || new Date().toISOString(),
